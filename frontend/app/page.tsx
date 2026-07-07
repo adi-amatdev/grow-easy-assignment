@@ -1,69 +1,74 @@
-"use client";
+"use client"
 
-import { useCallback, useRef, useState } from "react";
-import Header from "@/app/components/Header";
-import Hero from "@/app/components/Hero";
-import DropZone from "@/app/components/DropZone";
-import DataTable from "@/app/components/DataTable";
-import { parseCsv } from "@/app/lib/csv";
-import { mockUploadCsv } from "@/app/lib/api";
-import type { CsvData, ApiResponse, Step } from "@/app/types";
+import { useCallback, useRef, useState } from "react"
+import Header from "@/app/components/Header"
+import Hero from "@/app/components/Hero"
+import DropZone from "@/app/components/DropZone"
+import DataTable from "@/app/components/DataTable"
+import { parseCsv } from "@/app/lib/csv"
+import { uploadCsv } from "@/app/lib/api"
+import type { CsvData, ApiResponse, Step } from "@/app/types"
 
 export default function Home() {
-  const [step, setStep] = useState<Step>("upload");
-  const [csvData, setCsvData] = useState<CsvData | null>(null);
-  const [result, setResult] = useState<ApiResponse | null>(null);
-  const [fileName, setFileName] = useState<string>("");
-  const [error, setError] = useState<string>("");
-  const abortRef = useRef<AbortController | null>(null);
+  const [step, setStep] = useState<Step>("upload")
+  const [csvData, setCsvData] = useState<CsvData | null>(null)
+  const [result, setResult] = useState<ApiResponse | null>(null)
+  const [fileName, setFileName] = useState<string>("")
+  const [error, setError] = useState<string>("")
+  const abortRef = useRef<AbortController | null>(null)
 
   const handleFile = useCallback((file: File) => {
-    setError("");
-    setResult(null);
+    setError("")
+    setResult(null)
 
-    const reader = new FileReader();
+    const reader = new FileReader()
     reader.onload = (e) => {
       try {
-        const text = e.target?.result as string;
-        const data = parseCsv(text);
-        setCsvData(data);
-        setFileName(file.name);
-        setStep("preview");
+        const text = e.target?.result as string
+        const data = parseCsv(text, file.name)
+        setCsvData(data)
+        setFileName(file.name)
+        setStep("preview")
       } catch (err) {
         setError(
           err instanceof Error ? err.message : "Failed to parse CSV file",
-        );
+        )
       }
-    };
-    reader.onerror = () => setError("Failed to read file");
-    reader.readAsText(file);
-  }, []);
+    }
+    reader.onerror = () => setError("Failed to read file")
+    reader.readAsText(file)
+  }, [])
 
   const handleConfirm = useCallback(async () => {
-    if (!csvData) return;
-    setStep("processing");
-    setError("");
+    if (!csvData) return
+    setStep("processing")
+    setError("")
 
-    abortRef.current = new AbortController();
+    abortRef.current = new AbortController()
     try {
-      const res = await mockUploadCsv(csvData, abortRef.current.signal);
-      setResult(res);
-      setStep("results");
+      const res = await uploadCsv(csvData, abortRef.current.signal)
+      if (!res.success) {
+        throw new Error(res.error || "Failed to process CSV")
+      }
+      setResult(res)
+      setStep("results")
     } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") return;
-      setError("Failed to process CSV. Please try again.");
-      setStep("preview");
+      if (err instanceof DOMException && err.name === "AbortError") return
+      setError(err instanceof Error ? err.message : "Failed to process CSV. Please try again.")
+      setStep("preview")
     }
-  }, [csvData]);
+  }, [csvData])
 
   const handleReset = useCallback(() => {
-    abortRef.current?.abort();
-    setStep("upload");
-    setCsvData(null);
-    setResult(null);
-    setFileName("");
-    setError("");
-  }, []);
+    abortRef.current?.abort()
+    setStep("upload")
+    setCsvData(null)
+    setResult(null)
+    setFileName("")
+    setError("")
+  }, [])
+
+  const data = result?.data
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -122,7 +127,7 @@ export default function Home() {
           </section>
         )}
 
-        {step === "results" && result && (
+        {step === "results" && data && (
           <section className="space-y-6">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
@@ -139,35 +144,43 @@ export default function Home() {
             <div className="flex gap-4">
               <div className="flex-1 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 dark:border-emerald-800 dark:bg-emerald-950">
                 <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
-                  {result.data.totalImported}
+                  {data.summary.processed}
                 </p>
                 <p className="text-xs text-emerald-600/70 dark:text-emerald-400/70">
-                  Imported
+                  Processed
                 </p>
               </div>
               <div className="flex-1 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-800 dark:bg-amber-950">
                 <p className="text-2xl font-bold text-amber-600 dark:text-amber-400">
-                  {result.data.totalSkipped}
+                  {data.summary.skipped}
                 </p>
                 <p className="text-xs text-amber-600/70 dark:text-amber-400/70">
                   Skipped
                 </p>
               </div>
+              <div className="flex-1 rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 dark:border-zinc-700 dark:bg-zinc-800/50">
+                <p className="text-2xl font-bold text-zinc-600 dark:text-zinc-400">
+                  {data.summary.processing_time_ms}ms
+                </p>
+                <p className="text-xs text-zinc-500 dark:text-zinc-500">
+                  Processing time
+                </p>
+              </div>
             </div>
 
-            {result.data.imported.length > 0 && (
+            {data.processed.length > 0 && (
               <div className="space-y-2">
                 <h3 className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                  Imported Records
+                  Processed Records
                 </h3>
                 <DataTable
-                  headers={Object.keys(result.data.imported[0])}
-                  rows={result.data.imported}
+                  headers={Object.keys(data.processed[0])}
+                  rows={data.processed.map((r) => Object.values(r))}
                 />
               </div>
             )}
 
-            {result.data.skipped.length > 0 && (
+            {data.skipped.length > 0 && (
               <div className="space-y-2">
                 <h3 className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
                   Skipped Records
@@ -185,7 +198,7 @@ export default function Home() {
                       </tr>
                     </thead>
                     <tbody>
-                      {result.data.skipped.map((s, i) => (
+                      {data.skipped.map((s, i) => (
                         <tr
                           key={i}
                           className="border-t border-zinc-100 dark:border-zinc-800"
@@ -207,5 +220,5 @@ export default function Home() {
         )}
       </main>
     </div>
-  );
+  )
 }
