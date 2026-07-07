@@ -26,6 +26,9 @@ created_at must be convertible by JavaScript: `new Date(created_at)`.
 - If multiple emails exist: use the first as email, append remaining into crm_note.
 - If multiple mobile numbers exist: use the first as mobile_without_country_code, append remaining into crm_note.
 
+## One Record Per Input Row
+Return exactly one output record for each input row. Do not add, duplicate, or omit records.
+
 ## Skip Invalid Records
 If a record contains neither an email nor a mobile number, set "skip": true in the record and include a "skip_reason" field explaining why.
 

@@ -1,14 +1,8 @@
 import { Context } from "hono"
-import { CsvProcessRequest, ApiResponse, ProcessResult } from "../interfaces/crm.types"
+import { CsvProcessRequest, ApiResponse, ProcessResult, Env } from "../interfaces/crm.types"
 import { parseCsv } from "../services/csv.parser"
 import { processRows } from "../services/batch.processor"
 import { CsvParseError, ValidationError } from "../utils/errors"
-
-interface Env {
-  AI: {
-    run: (model: string, options: { prompt: string; result?: any }) => Promise<{ response?: string }>
-  }
-}
 
 export async function handleCsvProcess(c: Context): Promise<Response> {
   try {

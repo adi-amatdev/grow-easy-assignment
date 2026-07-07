@@ -66,3 +66,9 @@ export interface CsvProcessRequest {
   csv: string
   filename?: string
 }
+
+export interface Env {
+  AI: {
+    run: (model: string, options: { prompt: string; result?: any }) => Promise<{ response?: string }>
+  }
+}

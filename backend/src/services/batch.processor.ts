@@ -2,19 +2,31 @@ import {
   CrmRecord,
   SkippedRow,
   ProcessResult,
+  Env,
 } from "../interfaces/crm.types"
 import { extractRecords } from "./ai.extractor"
 import { validateRow } from "../validators/record.validator"
 import { validateExtractedRecord, ValidationError } from "../validators/output.validator"
 
-interface Env {
-  AI: {
-    run: (model: string, options: { prompt: string; result?: any }) => Promise<{ response?: string }>
-  }
-}
-
 const BATCH_SIZE = 10
 const MAX_CONCURRENT_BATCHES = 3
+
+const CRM_FIELDS = new Set([
+  "created_at", "name", "email", "country_code", "mobile_without_country_code",
+  "company", "city", "state", "country", "lead_owner", "crm_status",
+  "crm_note", "data_source", "possession_time", "description",
+])
+
+function stripInventedValues(
+  record: CrmRecord,
+  inputRow: Record<string, string>,
+): void {
+  for (const header of Object.keys(inputRow)) {
+    if (CRM_FIELDS.has(header) && !inputRow[header] && (record as any)[header]) {
+      ;(record as any)[header] = ""
+    }
+  }
+}
 
 async function processBatch(
   env: Env,
@@ -22,14 +34,30 @@ async function processBatch(
   headers: string[],
   batchIndex: number,
 ): Promise<{ records: CrmRecord[]; errors: SkippedRow[] }> {
-  const result = await extractRecords(env, rows, headers, batchIndex)
   const records: CrmRecord[] = []
   const errors: SkippedRow[] = []
+
+  let result
+  try {
+    result = await extractRecords(env, rows, headers, batchIndex)
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : "Unknown AI extraction error"
+    for (let i = 0; i < rows.length; i++) {
+      errors.push({
+        row: batchIndex * BATCH_SIZE + i + 1,
+        reason: `AI extraction failed: ${msg}`,
+      })
+    }
+    return { records, errors }
+  }
 
   if (result.records) {
     for (let i = 0; i < result.records.length; i++) {
       const record = result.records[i]
+      const inputRow = rows[i] || {}
       const rowNumber = batchIndex * BATCH_SIZE + i + 1
+
+      stripInventedValues(record, inputRow)
 
       const validationErrors: ValidationError[] = validateExtractedRecord(record, rowNumber)
       if (validationErrors.length > 0) {
@@ -69,26 +97,17 @@ async function withConcurrencyLimit<T>(
   limit: number,
 ): Promise<T[]> {
   const results: T[] = []
-  const executing: Promise<void>[] = []
+  let index = 0
 
-  for (let i = 0; i < tasks.length; i++) {
-    const task = tasks[i]
-    const promise = task().then((result) => {
-      results[i] = result
-    })
-
-    executing.push(promise)
-
-    if (executing.length >= limit) {
-      await Promise.race(executing)
-      executing.splice(
-        0,
-        executing.findIndex((p) => p === promise) + 1,
-      )
+  async function worker(): Promise<void> {
+    while (index < tasks.length) {
+      const i = index++
+      results[i] = await tasks[i]()
     }
   }
 
-  await Promise.all(executing)
+  const workers = Array.from({ length: Math.min(limit, tasks.length) }, () => worker())
+  await Promise.all(workers)
   return results
 }
 
@@ -132,7 +151,7 @@ export async function processRows(
     skipped,
     summary: {
       total: rows.length,
-      processed,
+      processed: processed.length,
       skipped: skipped.length,
       errors: 0,
       processing_time_ms: Date.now() - startTime,

@@ -1,13 +1,7 @@
-import { CrmRecord, AiExtractionResponse } from "../interfaces/crm.types"
+import { CrmRecord, AiExtractionResponse, Env } from "../interfaces/crm.types"
 import { buildExtractionPrompt } from "../../prompts/loader"
 import { withExponentialBackoff } from "../utils/retry"
 import { AiExtractionError } from "../utils/errors"
-
-interface Env {
-  AI: {
-    run: (model: string, options: { prompt: string; result?: any }) => Promise<{ response?: string }>
-  }
-}
 
 function parseAiResponse(text: string): AiExtractionResponse {
   let cleaned = text.trim()
@@ -17,11 +11,33 @@ function parseAiResponse(text: string): AiExtractionResponse {
     cleaned = jsonMatch[0]
   }
 
+  let parsed: any
   try {
-    return JSON.parse(cleaned)
+    parsed = JSON.parse(cleaned)
   } catch {
     throw new Error(`Failed to parse AI response as JSON: ${cleaned.slice(0, 200)}`)
   }
+
+  if (parsed.records && Array.isArray(parsed.records)) {
+    return parsed as AiExtractionResponse
+  }
+
+  if (parsed.data && Array.isArray(parsed.data)) {
+    return { records: parsed.data }
+  }
+
+  if (Array.isArray(parsed)) {
+    return { records: parsed }
+  }
+
+  const recordsKey = Object.keys(parsed).find(
+    (k) => Array.isArray(parsed[k]) && parsed[k].length > 0,
+  )
+  if (recordsKey) {
+    return { records: parsed[recordsKey] }
+  }
+
+  return { records: [] }
 }
 
 export async function extractBatch(
@@ -34,8 +50,9 @@ export async function extractBatch(
   const prompt = buildExtractionPrompt(rows, headers, promptVersion)
 
   const result = await withExponentialBackoff(async () => {
-    const response = await env.AI.run("@cf/meta/llama-3.1-8b-instruct", {
+    const response = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
       prompt,
+      max_tokens: 4096,
     })
 
     const text = response.response

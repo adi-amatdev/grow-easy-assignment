@@ -25,13 +25,20 @@ For each input row, analyze the column names and values, then extract or infer a
 - possession_time: Property possession time
 - description: Additional description
 
-Handle messy data intelligently:
+CRITICAL: Return EXACTLY ONE output record per input row. Never add extra records.
+
+CRITICAL: Map values to the correct field by the column header name. If the header says "data_source", the value goes in data_source. If the header says "crm_note", the value goes in crm_note. Do not mix them up.
+
+CRITICAL: If a field's value is empty in the input, leave it EMPTY in the output. Do not fill it with content from another field.
+
+Rules:
+- If the input column header matches a CRM field name exactly, copy the value directly without any transformation.
 - Column names may vary (e.g., "Full Name", "Name", "Customer Name" → name)
 - Phone fields may contain country codes; split them into country_code and mobile_without_country_code
 - Multiple emails or phones: use the first for the primary field, append extras into crm_note
-- If a value is missing or unclear, leave the field as an empty string
-
-Return a JSON object with a "records" array. Each record must have all fields listed above.`,
+- Only extract values present in the input data. Never invent or guess values.
+- If a value is missing or unclear, leave the field as an empty string.
+- Never put a value in data_source unless you are sure it matches one of the allowed data source values.`,
     rules: `## Allowed CRM Status Values
 Only use one of these exact values:
 - GOOD_LEAD_FOLLOW_UP
@@ -57,6 +64,9 @@ created_at must be convertible by JavaScript: \`new Date(created_at)\`.
 ## Multiple Emails or Mobile Numbers
 - If multiple emails exist: use the first as email, append remaining into crm_note.
 - If multiple mobile numbers exist: use the first as mobile_without_country_code, append remaining into crm_note.
+
+## One Record Per Input Row
+Return exactly one output record for each input row. Do not add, duplicate, or omit records.
 
 ## Skip Invalid Records
 If a record contains neither an email nor a mobile number, set "skip": true in the record and include a "skip_reason" field explaining why.

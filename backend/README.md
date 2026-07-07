@@ -6,7 +6,7 @@ AI-powered CSV-to-CRM field extraction service built with [Hono](https://hono.de
 
 - **Runtime:** Cloudflare Workers
 - **Framework:** Hono v4
-- **AI:** Workers AI (`@cf/meta/llama-3.1-8b-instruct`)
+- **AI:** Workers AI (`@cf/meta/llama-3.2-3b-instruct`)
 - **Language:** TypeScript (strict)
 
 ## Setup
