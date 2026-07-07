@@ -8,7 +8,7 @@ import { extractRecords } from "./ai.extractor"
 import { validateRow } from "../validators/record.validator"
 import { validateExtractedRecord, ValidationError } from "../validators/output.validator"
 
-const BATCH_SIZE = 10
+const BATCH_SIZE = 5
 const MAX_CONCURRENT_BATCHES = 3
 
 const CRM_FIELDS = new Set([

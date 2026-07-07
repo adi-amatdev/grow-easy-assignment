@@ -1,7 +1,11 @@
-import { CrmRecord, AiExtractionResponse, Env } from "../interfaces/crm.types"
+import { AiExtractionResponse, Env } from "../interfaces/crm.types"
 import { buildExtractionPrompt } from "../../prompts/loader"
 import { withExponentialBackoff } from "../utils/retry"
 import { AiExtractionError } from "../utils/errors"
+
+const AI_MODEL = "@cf/meta/llama-3.2-3b-instruct"
+const MAX_TOKENS = 4096
+const AI_TIMEOUT_MS = 20_000
 
 function parseAiResponse(text: string): AiExtractionResponse {
   let cleaned = text.trim()
@@ -40,6 +44,14 @@ function parseAiResponse(text: string): AiExtractionResponse {
   return { records: [] }
 }
 
+function callAiWithTimeout(
+  env: Env,
+  prompt: string,
+  signal: AbortSignal,
+): Promise<{ response?: string }> {
+  return env.AI.run(AI_MODEL, { prompt, max_tokens: MAX_TOKENS, signal })
+}
+
 export async function extractBatch(
   env: Env,
   rows: Record<string, string>[],
@@ -50,10 +62,14 @@ export async function extractBatch(
   const prompt = buildExtractionPrompt(rows, headers, promptVersion)
 
   const result = await withExponentialBackoff(async () => {
-    const response = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
-      prompt,
-      max_tokens: 4096,
-    })
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), AI_TIMEOUT_MS)
+    let response: { response?: string }
+    try {
+      response = await callAiWithTimeout(env, prompt, controller.signal)
+    } finally {
+      clearTimeout(timer)
+    }
 
     const text = response.response
     if (!text) {

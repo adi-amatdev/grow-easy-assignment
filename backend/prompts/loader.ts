@@ -29,7 +29,9 @@ CRITICAL: Return EXACTLY ONE output record per input row. Never add extra record
 
 CRITICAL: Map values to the correct field by the column header name. If the header says "data_source", the value goes in data_source. If the header says "crm_note", the value goes in crm_note. Do not mix them up.
 
-CRITICAL: If a field's value is empty in the input, leave it EMPTY in the output. Do not fill it with content from another field.
+CRITICAL: If a field's value is empty in the input, leave it EMPTY in the string output. Do not fill it with content from another field.
+
+CRITICAL: Output ONLY raw JSON. Start with {, end with }. No markdown, no code fences, no JavaScript, no other text.
 
 Rules:
 - If the input column header matches a CRM field name exactly, copy the value directly without any transformation.
@@ -100,5 +102,10 @@ Headers: ${JSON.stringify(headers)}
 Rows (JSON):
 ${JSON.stringify(rows, null, 2)}
 
-Return ONLY a valid JSON object with a "records" array where each record has all CRM fields. Do not include any text outside the JSON.`
+IMPORTANT: Your entire response must BE ONLY the raw JSON object. No markdown, no code fences, no explanations, no javascript, no notes. Start directly with { and end with }. The response must be parseable by JSON.parse().
+
+Example of correct output format:
+{"records":[{"created_at":"2026-05-13 14:20:48","name":"John Doe","email":"john.doe@example.com","country_code":"+91","mobile_without_country_code":"9876543210","company":"GrowEasy","city":"Mumbai","state":"Maharashtra","country":"India","lead_owner":"test@gmail.com","crm_status":"GOOD_LEAD_FOLLOW_UP","crm_note":"","data_source":"","possession_time":"","description":""}]}
+
+FAILURE MODE: If you output anything except raw JSON (like code, markdown, or explanations), the application will crash. Output ONLY valid JSON.`
 }

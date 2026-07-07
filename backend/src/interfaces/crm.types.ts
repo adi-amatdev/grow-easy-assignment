@@ -69,6 +69,6 @@ export interface CsvProcessRequest {
 
 export interface Env {
   AI: {
-    run: (model: string, options: { prompt: string; result?: any }) => Promise<{ response?: string }>
+    run: (model: string, options: { prompt: string; max_tokens?: number; result?: any }) => Promise<{ response?: string }>
   }
 }
