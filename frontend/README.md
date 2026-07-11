@@ -1,4 +1,4 @@
-# GrowEasy — CSV Import Frontend
+# GrowEasy: CSV Import Frontend
 
 Upload lead CSVs, preview rows, and send them to the GrowEasy AI backend for CRM processing.
 

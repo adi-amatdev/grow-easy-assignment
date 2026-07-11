@@ -1,24 +1,19 @@
 # GrowEasy CSV Processing Backend
 
-AI-powered CSV-to-CRM field extraction service built with [Hono](https://hono.dev/) on [Cloudflare Workers](https://workers.cloudflare.com/) using the [OpenAI Batch API](https://platform.openai.com/docs/guides/batch) with `/v1/responses`.
+AI-powered CSV-to-CRM field extraction service built with [Hono](https://hono.dev/) on [Cloudflare Workers](https://workers.cloudflare.com/) using OpenAI GPT-4o-mini.
 
 ## Stack
 
 - **Runtime:** Cloudflare Workers
 - **Framework:** Hono v4
-- **AI:** OpenAI Batch API — GPT-4o-mini via `/v1/responses`
+- **AI:** OpenAI GPT-4o-mini (sync chat completions + Batch API)
 - **Language:** TypeScript (strict)
 
-## How It Works
+## Processing Modes
 
-The backend uses OpenAI's **Batch API** for cost-efficient (50% cheaper) asynchronous processing:
+**Fast (default):** Uses `chat.completions` for real-time synchronous extraction. Rows are batched in groups of 5, up to 3 concurrent AI calls. Results stream back via SSE.
 
-1. CSV rows are validated (email/mobile required)
-2. A `.jsonl` file is built with one `/v1/responses` request per valid row
-3. The file is uploaded to OpenAI Files API
-4. A batch job is created
-5. The batch is polled until complete
-6. Results are downloaded, parsed, validated, and returned
+**Batch:** Uses OpenAI Batch API (`/v1/responses`) for 50% cheaper asynchronous processing. A `.jsonl` file is built, uploaded, and polled until complete. Better for large datasets where cost matters more than speed.
 
 ## Setup
 
@@ -31,6 +26,9 @@ echo "OPENAI_API_KEY=sk-your-key-here" > .dev.vars
 # Start dev server
 pnpm run dev
 
+# Run tests
+pnpm test
+
 # Deploy (set production secret first)
 wrangler secret put OPENAI_API_KEY
 pnpm run deploy
@@ -40,23 +38,32 @@ pnpm run deploy
 
 ### POST `/api/csv/process`
 
-Creates a batch job. Returns SSE stream with progress events.
+Accepts CSV content and processes it. Returns SSE stream with progress events.
 
 **Request:**
 ```json
-{ "csv": "name,email\nJohn,john@test.com", "filename": "leads.csv" }
+{ "csv": "name,email\nJohn,john@test.com", "filename": "leads.csv", "mode": "fast" }
 ```
 
-**SSE Response:**
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `csv` | string | yes | Raw CSV content (max 10MB) |
+| `filename` | string | no | Original filename |
+| `mode` | string | no | `"fast"` (default) or `"batch"` |
+
+**SSE Response (fast mode):**
 ```
 event: progress
-data: {"status":"uploading","completedRequests":0,"totalRequests":50,"phase":"uploading"}
-
-event: progress
-data: {"status":"in_progress","completedRequests":25,"totalRequests":50,"phase":"processing"}
+data: {"status":"batch 1/3","completedRequests":5,"totalRequests":15,"phase":"processing","mode":"fast"}
 
 event: complete
 data: {"success":true,"data":{"processed":[...],"skipped":[...],"summary":{...}}}
+```
+
+**SSE Response (batch mode):**
+```
+event: complete
+data: {"success":true,"data":null,"batchId":"batch_abc123"}
 ```
 
 ### GET `/api/csv/batch/:batchId`
@@ -89,8 +96,8 @@ src/
 │   └── csv.controller.ts    # SSE streaming + batch status polling
 ├── services/
 │   ├── csv.parser.ts        # RFC 4180 CSV parser
-│   ├── ai.extractor.ts      # Batch API: create JSONL, upload, poll, download
-│   └── batch.processor.ts   # Orchestration: validate → batch → poll → results
+│   ├── ai.extractor.ts      # OpenAI: sync completions + batch API
+│   └── batch.processor.ts   # Orchestration: validate, batch, process
 ├── validators/
 │   ├── record.validator.ts  # Pre-AI: email/mobile presence
 │   └── output.validator.ts  # Post-AI: enums, dates, email format
@@ -100,3 +107,11 @@ src/
     ├── retry.ts             # Exponential backoff
     └── errors.ts            # Typed error classes
 ```
+
+## Tests
+
+```bash
+pnpm test
+```
+
+60 tests covering CSV parsing, record validation, output validation, retry logic, and prompt loading.

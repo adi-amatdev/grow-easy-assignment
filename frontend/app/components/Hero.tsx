@@ -16,7 +16,7 @@ export default function Hero() {
         </h1>
         <p className="mt-4 text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">
           {config.app.description} Upload a CSV, preview your data, and let our
-          AI transform it into structured CRM records — automatically.
+          AI transform it into structured CRM records.
         </p>
       </div>
     </section>

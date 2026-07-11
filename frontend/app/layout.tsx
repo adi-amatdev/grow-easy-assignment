@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "GrowEasy — AI-Powered Lead Generation",
+  title: "GrowEasy: AI-Powered Lead Generation",
   description:
     "Import your lead data with AI. Upload a CSV, preview your data, and let GrowEasy transform it into structured CRM records automatically.",
   icons: "/favicon.svg",

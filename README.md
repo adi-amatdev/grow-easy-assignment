@@ -1,6 +1,6 @@
-# GrowEasy — AI-Powered CSV Importer
+# GrowEasy: AI-Powered CSV Importer
 
-An AI-powered CSV importer that intelligently extracts CRM lead information from any valid CSV format. Upload a CSV with arbitrary columns, and the AI maps fields into GrowEasy CRM format automatically.
+An AI-powered CSV importer that extracts CRM lead information from any valid CSV format. Upload a CSV with arbitrary columns and the AI maps fields into GrowEasy CRM format.
 
 ## Live Demo
 
@@ -91,20 +91,16 @@ vercel --prod
 
 ## Why Cloudflare Workers + Hono?
 
-The assignment specifies Node.js + Express, but I chose Cloudflare Workers + Hono for practical reasons:
+The assignment specifies Node.js + Express, but the backend uses Cloudflare Workers + Hono instead:
 
-- **Zero cold starts.** Workers deploy at the edge in ~50ms. No Docker, no EC2, no serverless cold-start penalty. Deploy is a single `wrangler deploy` command.
-- **Free tier is generous.** 100k requests/day, 10ms CPU time per request — more than enough for this use case. No credit card required.
-- **Global edge network.** Requests hit the nearest Cloudflare datacenter (~300 locations). Lower latency for users worldwide compared to a single-region Express server.
-- **Hono is Express-compatible.** Same middleware pattern (CORS, routing, context), same TypeScript-first approach, same familiar API. The migration surface from Express is minimal.
-- **Built-in Workers AI + KV.** If the project grows to need caching, queuing, or additional AI models, the Cloudflare ecosystem is already there — no new infrastructure required.
-- **Deploy in seconds.** No CI/CD pipeline needed. `pnpm run deploy` pushes to production instantly.
+- Edge deployment with no cold starts. Deploy via `wrangler deploy`, no Docker or CI/CD needed.
+- Free tier covers the use case (100k req/day, 10ms CPU/req).
+- Hono has the same middleware/routing pattern as Express. Migration surface is minimal.
+- If the project grows, Cloudflare KV, Queues, and additional AI models are available without new infrastructure.
 
-The backend is fully stateless and the API contract is identical to what an Express server would expose. Swapping to Express later is trivial if needed.
+The API contract is identical to what an Express server would expose.
 
-### Hono vs Express — 1:1 API Mapping
-
-Hono is a drop-in replacement for Express. Every concept maps directly:
+### Hono vs Express: API Mapping
 
 ```
 Express                          Hono
@@ -122,14 +118,12 @@ res.json(data)                   c.json(data)
 res.status(400).json(err)        c.json(err, 400)
 ```
 
-The only structural difference is Express splits `req`/`res` into two objects while Hono combines them into a single `Context` (`c`). Everything else — routing, middleware, JSON responses, error handling — is identical syntax. Hono was literally designed as a "Express for edge" framework by the same community patterns.
-
 ## How It Works
 
-1. **Upload** — Drag & drop or pick a CSV file
-2. **Preview** — View parsed CSV data in a responsive table
-3. **Import** — Click "Confirm Import" to start AI extraction
-4. **Results** — View extracted CRM records, skipped rows, and stats
+1. **Upload:** Drag and drop or pick a CSV file
+2. **Preview:** View parsed CSV data in a responsive table
+3. **Import:** Click "Confirm Import" to start AI extraction
+4. **Results:** View extracted CRM records, skipped rows, and stats
 
 The backend processes CSV rows in batches of 5, with up to 3 concurrent AI calls. Progress is streamed to the frontend via Server-Sent Events (SSE).
 
@@ -178,4 +172,4 @@ groweasy/
 
 ## License
 
-Private — GrowEasy Assignment
+Private. GrowEasy Assignment.

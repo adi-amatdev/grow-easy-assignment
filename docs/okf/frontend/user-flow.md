@@ -1,16 +1,16 @@
 ---
 type: User Flow
 title: 4-Step CSV Import Workflow
-description: The user journey from file upload to AI-extracted results.
+description: The user journey from file upload to AI-extracted results with processing mode selection.
 tags: [frontend, ux, flow]
-timestamp: 2026-07-07T00:00:00Z
+timestamp: 2026-07-11T00:00:00Z
 ---
 
 # 4-Step CSV Import Workflow
 
 ## Description
 
-The frontend guides users through four distinct steps, with state managed entirely in `page.tsx` via `useState`.
+The frontend guides users through four steps, with state managed in `page.tsx` via `useState`.
 
 ## Steps
 
@@ -20,29 +20,29 @@ User drops or picks a `.csv` file via the `DropZone` component. File is read cli
 
 ### 2. Preview
 
-CSV is parsed client-side and displayed in a `DataTable` for review. No AI processing occurs yet. User can cancel or proceed.
+CSV is parsed client-side and displayed in a virtualized `DataTable` for review. User selects a processing mode (Fast or Batch) before proceeding.
 
 ### 3. Processing
 
-On "Confirm Import," the raw CSV text is sent to `POST /api/csv/process`. A loading spinner is shown. Request is cancellable via `AbortController`.
+On "Confirm Import," the raw CSV text is sent to `POST /api/csv/process` with the selected mode. A progress bar shows real-time status via SSE. The request is cancellable via `AbortController`. A minimum 1.5s display duration ensures the progress bar is visible even on fast completions.
 
 ### 4. Results
 
 API response is displayed with:
-- **Summary cards**: Processed count, skipped count, processing time
-- **Processed records table**: All successfully extracted CRM records
-- **Skipped records table**: Rows that failed validation, with reasons
+- **Summary cards:** Processed count, skipped count, processing time
+- **Processed records table:** All successfully extracted CRM records
+- **Skipped records table:** Rows that failed validation, with reasons
 
 ## State Machine
 
 ```
-upload → preview → processing → results → upload (loop)
-    ↑                            ↑
-    └──── cancel ────────────────┘
+upload -> preview -> processing -> results -> upload (loop)
+    ^                            ^
+    +------- cancel -------------+
 ```
 
 ## Related
 
-- [DropZone Component](./dropzone.md) — Upload step
-- [DataTable Component](./datatable.md) — Preview and results tables
-- [POST /api/csv/process](/api/csv-process.md) — API called during processing step
+- [DropZone Component](./dropzone.md) - Upload step
+- [DataTable Component](./datatable.md) - Preview and results tables
+- [POST /api/csv/process](../api/csv-process.md) - API called during processing step
