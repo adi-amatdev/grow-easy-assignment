@@ -171,6 +171,3 @@ groweasy/
 └── docs/                    # Documentation
 ```
 
-## License
-
-Private. GrowEasy Assignment.
