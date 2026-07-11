@@ -4,8 +4,8 @@ An AI-powered CSV importer that extracts CRM lead information from any valid CSV
 
 ## Live Demo
 
-- **Frontend:** [Vercel Deployment](https://your-app.vercel.app)
-- **Backend:** [Cloudflare Workers](https://your-worker.workers.dev)
+- **Frontend:** [https://www.groweasy.duckdns.org/](https://www.groweasy.duckdns.org/)
+- **Backend:** [https://backend.uaa-acharya.workers.dev](https://backend.uaa-acharya.workers.dev)
 
 ## Tech Stack
 
@@ -19,21 +19,17 @@ An AI-powered CSV importer that extracts CRM lead information from any valid CSV
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 20+
 - pnpm (backend) / npm (frontend)
 - OpenAI API key
-- Cloudflare account (for backend deployment)
 
 ### Backend Setup
 
 ```bash
 cd backend
+cp .env.example .dev.vars
+# Edit .dev.vars and add your OpenAI API key
 pnpm install
-
-# Set your OpenAI API key for local development
-echo "OPENAI_API_KEY=sk-your-key-here" > .dev.vars
-
-# Start dev server
 pnpm run dev
 ```
 
@@ -43,15 +39,30 @@ The backend runs at `http://localhost:8787`.
 
 ```bash
 cd frontend
+cp .env.example .env.local
+# Edit .env.local if you need a custom API URL
 npm install
-
-# Optional: set custom API URL
-echo "NEXT_PUBLIC_API_URL=http://localhost:8787" > .env.local
-
 npm run dev
 ```
 
 The frontend runs at `http://localhost:3000`.
+
+### Environment Variables
+
+**Backend** (`.dev.vars` for local, `wrangler secret` for production):
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `OPENAI_API_KEY` | Yes | OpenAI API key |
+| `CORS_ORIGIN` | No | Allowed origin for CORS (default: `*`) |
+
+**Frontend** (`.env.local`):
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `NEXT_PUBLIC_API_URL` | `http://localhost:8787` | Backend API base URL |
+| `NEXT_PUBLIC_API_TIMEOUT` | `120000` | Request timeout in ms |
+| `NEXT_PUBLIC_MAX_FILE_SIZE` | `10485760` | Max CSV file size in bytes |
 
 ## Deployment
 
@@ -59,35 +70,25 @@ The frontend runs at `http://localhost:3000`.
 
 ```bash
 cd backend
-
-# Set production secret
 wrangler secret put OPENAI_API_KEY
-
-# Deploy
 pnpm run deploy
-```
-
-Set `CORS_ORIGIN` in `wrangler.jsonc` under `[vars]` to your frontend URL:
-
-```jsonc
-{
-  "vars": {
-    "CORS_ORIGIN": "https://your-app.vercel.app"
-  }
-}
 ```
 
 ### Frontend (Vercel)
 
 ```bash
 cd frontend
-
-# Set environment variable in Vercel dashboard
-# NEXT_PUBLIC_API_URL=https://your-worker.workers.dev
-
-# Deploy
+# Set NEXT_PUBLIC_API_URL in Vercel dashboard to your Workers URL
 vercel --prod
 ```
+
+### Docker (Local)
+
+```bash
+OPENAI_API_KEY=sk-... docker compose up --build
+```
+
+Frontend at `http://localhost:3000`, backend at `http://localhost:8787`.
 
 ## Why Cloudflare Workers + Hono?
 

@@ -1,16 +1,4 @@
-FROM node:18-alpine AS base
-
-# Backend build
-FROM base AS backend-deps
-WORKDIR /app
-COPY backend/package.json backend/pnpm-lock.yaml ./
-RUN corepack enable && pnpm install --frozen-lockfile
-
-FROM base AS backend-build
-WORKDIR /app
-COPY backend/ ./
-COPY --from=backend-deps /app/node_modules ./node_modules
-RUN pnpm run build 2>/dev/null || true
+FROM node:22-alpine AS base
 
 # Frontend build
 FROM base AS frontend-deps
@@ -20,12 +8,14 @@ RUN npm ci
 
 FROM base AS frontend-build
 WORKDIR /app
+ARG NEXT_PUBLIC_API_URL=http://localhost:8787
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 COPY frontend/ ./
 COPY --from=frontend-deps /app/node_modules ./node_modules
 RUN npm run build
 
 # Production
-FROM node:18-alpine AS runner
+FROM node:22-alpine AS runner
 WORKDIR /app
 
 COPY --from=frontend-build /app/.next/standalone ./
