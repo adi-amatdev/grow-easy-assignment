@@ -75,4 +75,41 @@ describe("buildExtractionPrompt", () => {
     expect(prompt).toContain("Contact_Phone")
     expect(prompt).toContain("Prospect_Email")
   })
+
+  it("includes Unicode preservation instructions", () => {
+    const prompt = buildExtractionPrompt([{ name: "John" }], ["name"])
+    expect(prompt).toContain("Unicode")
+    expect(prompt).toContain("emoji")
+    expect(prompt).toContain("₹")
+  })
+
+  it("includes no-truncation instructions", () => {
+    const prompt = buildExtractionPrompt([{ name: "John" }], ["name"])
+    expect(prompt).toContain("Do NOT truncate")
+    expect(prompt).toContain("verbatim")
+  })
+
+  it("includes invalid data handling instructions", () => {
+    const prompt = buildExtractionPrompt([{ name: "John" }], ["name"])
+    expect(prompt).toContain("Invalid Data")
+    expect(prompt).toContain("not-a-date")
+    expect(prompt).toContain("not look like a valid email")
+    expect(prompt).toContain("non-numeric characters")
+  })
+
+  it("includes ISO 8601 date format preference", () => {
+    const prompt = buildExtractionPrompt([{ name: "John" }], ["name"])
+    expect(prompt).toContain("ISO 8601")
+    expect(prompt).toContain("2026-06-03T08:00:00.000Z")
+  })
+
+  it("includes multiple phones/emails handling instructions", () => {
+    const prompt = buildExtractionPrompt([{ name: "John" }], ["name"])
+    expect(prompt).toContain("Multiple Emails or Mobile Numbers")
+    expect(prompt).toContain("phone_1")
+    expect(prompt).toContain("alt_email")
+    expect(prompt).toContain("secondary_phone")
+    expect(prompt).toContain("work_email")
+    expect(prompt).toContain("crm_note")
+  })
 })

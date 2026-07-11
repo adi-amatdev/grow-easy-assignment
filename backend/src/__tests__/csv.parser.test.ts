@@ -95,4 +95,46 @@ describe("parseCsv", () => {
     expect(result.rows[0].a).toBe("1")
     expect(result.rows[0].g).toBe("7")
   })
+
+  it("handles Unicode characters (emojis, non-English scripts)", () => {
+    const csv = 'name,note\nஅருண் குமார்,"Emoji test 🏠✨🙏"\nZoë,"Currency ₹50,00,000"'
+    const result = parseCsv(csv)
+
+    expect(result.rows[0].name).toBe("அருண் குமார்")
+    expect(result.rows[1].note).toBe("Currency ₹50,00,000")
+  })
+
+  it("handles very long fields without truncation", () => {
+    const longName = "Extremely Long Name That Keeps Going And Going And Going For Testing Field Truncation Behavior"
+    const csv = `name,email\n${longName},test@example.com`
+    const result = parseCsv(csv)
+
+    expect(result.rows[0].name).toBe(longName)
+    expect(result.rows[0].name.length).toBeGreaterThan(50)
+  })
+
+  it("handles escaped quotes with Unicode", () => {
+    const csv = 'name,note\nZoë,"Client said: ""Send me the brochure ASAP, thanks!"" 🙏 — very keen, budget ~₹50,00,000"'
+    const result = parseCsv(csv)
+
+    expect(result.rows[0].note).toContain("🙏")
+    expect(result.rows[0].note).toContain("₹50,00,000")
+    expect(result.rows[0].note).toContain('"Send me the brochure ASAP, thanks!"')
+  })
+
+  it("handles Hindi company names", () => {
+    const csv = 'name,company\nTest,राज builders'
+    const result = parseCsv(csv)
+
+    expect(result.rows[0].company).toBe("राज builders")
+  })
+
+  it("handles invalid data types gracefully", () => {
+    const csv = "created_at,name,email,mobile\nnot-a-date,Weird Row,not-an-email,abc123XYZ"
+    const result = parseCsv(csv)
+
+    expect(result.rows[0].created_at).toBe("not-a-date")
+    expect(result.rows[0].email).toBe("not-an-email")
+    expect(result.rows[0].mobile).toBe("abc123XYZ")
+  })
 })

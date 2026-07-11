@@ -33,6 +33,10 @@ CRITICAL: If a field's value is empty in the input, leave it EMPTY in the string
 
 CRITICAL: Output ONLY raw JSON. Start with {, end with }. No markdown, no code fences, no JavaScript, no other text.
 
+CRITICAL: Preserve all Unicode characters exactly as they appear in the input. This includes emojis (🏠, ✨, 🙏), non-English scripts (Tamil, Hindi, Chinese, Arabic, etc.), special characters (ö, é, ü, ñ), currency symbols (₹, $, €), and typographic marks (—, ', ', ", "). Do not transliterate, romanize, or replace them.
+
+CRITICAL: Do NOT truncate or summarize long text. Copy the full value verbatim, even if it is very long. Long names, long notes, and long descriptions must be preserved in their entirety.
+
 Rules:
 - If the input column header matches a CRM field name exactly, copy the value directly without any transformation.
 - Column names may vary. Map them by semantic meaning:
@@ -44,10 +48,14 @@ Rules:
   "Notes", "Remarks", "Comments", "Follow-up" → crm_note
   "Status", "Lead Stage", "Pipeline Stage" → crm_status
 - Phone fields may contain country codes; split them into country_code and mobile_without_country_code
-- Multiple emails or phones: use the first for the primary field, append extras into crm_note
+- If multiple columns contain phone numbers (e.g., "phone_1", "phone_2", "alt_mobile", "secondary_phone"), use the first as mobile_without_country_code and append the rest into crm_note.
+- If multiple columns contain email addresses (e.g., "email", "alt_email", "secondary_email", "work_email"), use the first as email and append the rest into crm_note.
 - Only extract values present in the input data. Never invent or guess values.
 - If a value is missing or unclear, leave the field as an empty string.
-- Never put a value in data_source unless you are sure it matches one of the allowed data source values.`,
+- Never put a value in data_source unless you are sure it matches one of the allowed data source values.
+- If a date value cannot be parsed as a valid date, leave created_at as an empty string.
+- If an email value does not look like a valid email address (contains @ and a domain), leave email as an empty string.
+- If a mobile number contains non-numeric characters that prevent it from being a valid phone number, leave mobile_without_country_code as an empty string.`,
     rules: `## Allowed CRM Status Values
 Only use one of these exact values:
 - GOOD_LEAD_FOLLOW_UP
@@ -69,10 +77,15 @@ If none match confidently, leave data_source as an empty string.
 
 ## Date Format
 created_at must be convertible by JavaScript: \`new Date(created_at)\`.
+If the input date is invalid (e.g., "not-a-date"), leave created_at as an empty string.
+Preferred output format: ISO 8601 (e.g., "2026-06-03T08:00:00.000Z") or "YYYY-MM-DD HH:MM:SS".
 
 ## Multiple Emails or Mobile Numbers
-- If multiple emails exist: use the first as email, append remaining into crm_note.
-- If multiple mobile numbers exist: use the first as mobile_without_country_code, append remaining into crm_note.
+When the input CSV contains multiple columns with phone numbers or emails:
+- Phones: Use the first phone found as mobile_without_country_code. Append any additional phone numbers into crm_note with a label (e.g., "Secondary phone: 9876543211").
+- Emails: Use the first email found as email. Append any additional email addresses into crm_note with a label (e.g., "Work email: john@corp.com").
+- Detect phone-like values in any column (10+ digits, or starts with +country code).
+- Detect email-like values in any column (contains @ with a domain).
 
 ## One Record Per Input Row
 Return exactly one output record for each input row. Do not add, duplicate, or omit records.
@@ -81,7 +94,26 @@ Return exactly one output record for each input row. Do not add, duplicate, or o
 If a record contains neither an email nor a mobile number, set "skip": true in the record and include a "skip_reason" field explaining why.
 
 ## CSV Compatibility
-Each record must remain a single row. If line breaks are necessary in values, escape them with \\n.`,
+Each record must remain a single row. If line breaks are necessary in values, escape them with \\n.
+
+## Unicode and Special Characters
+Preserve all Unicode characters exactly as they appear in the input. This includes:
+- Emojis: 🏠, ✨, 🙏, 📞, etc.
+- Non-English scripts: Tamil (அருண்), Hindi (राज), Chinese, Arabic, etc.
+- Special characters: ö, é, ü, ñ, ç, ß, etc.
+- Currency symbols: ₹, $, €, £, ¥, etc.
+- Typographic marks: — (em dash), ' (smart quotes), etc.
+Do NOT transliterate, romanize, or replace these characters.
+
+## Long Fields
+Do NOT truncate or summarize long text. Copy the full value verbatim, even if it is very long.
+Long names, long notes, and long descriptions must be preserved in their entirety.
+
+## Invalid Data
+- If a date value cannot be parsed as a valid date, leave created_at as an empty string.
+- If an email value does not look like a valid email address, leave email as an empty string.
+- If a mobile number contains non-numeric characters that prevent it from being valid, leave mobile_without_country_code as an empty string.
+- For fields with invalid data, leave them as empty strings rather than passing through invalid values.`,
   },
 }
 

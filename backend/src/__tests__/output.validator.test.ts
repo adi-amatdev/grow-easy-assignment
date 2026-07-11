@@ -130,4 +130,51 @@ describe("validateExtractedRecord", () => {
     const errors = validateExtractedRecord(record, 1)
     expect(errors).toHaveLength(4)
   })
+
+  it("preserves Unicode characters in valid record", () => {
+    const record = makeRecord({
+      name: "அருண் குமார்",
+      company: "राज builders",
+      crm_note: "Client said: \"Send me the brochure ASAP, thanks!\" 🙏 — very keen, budget ~₹50,00,000",
+      email: "arun.kumar@example.com",
+      crm_status: "BAD_LEAD",
+      data_source: "sarjapur_plots",
+    })
+    const errors = validateExtractedRecord(record, 1)
+    expect(errors).toHaveLength(0)
+    expect(record.name).toBe("அருண் குமார்")
+    expect(record.company).toBe("राज builders")
+    expect(record.crm_note).toContain("🙏")
+    expect(record.crm_note).toContain("₹50,00,000")
+  })
+
+  it("handles very long fields without truncation", () => {
+    const longName = "Extremely Long Name That Keeps Going And Going And Going For Testing Field Truncation Behavior"
+    const longNote = "This is a very long note field intended to test how the AI extractor and downstream storage handle notes that run far beyond typical length, including multiple sentences, some redundancy, and generally verbose customer commentary that a sales rep might paste in verbatim from a call transcript without editing it down at all."
+    const record = makeRecord({
+      name: longName,
+      crm_note: longNote,
+      email: "longname@example.com",
+      crm_status: "SALE_DONE",
+      data_source: "varah_swamy",
+      possession_time: "Immediate",
+    })
+    const errors = validateExtractedRecord(record, 1)
+    expect(errors).toHaveLength(0)
+    expect(record.name.length).toBeGreaterThan(50)
+    expect(record.crm_note.length).toBeGreaterThan(100)
+  })
+
+  it("rejects UNKNOWN_STATUS for crm_status", () => {
+    const record = makeRecord({ crm_status: "UNKNOWN_STATUS" as any })
+    const errors = validateExtractedRecord(record, 1)
+    expect(errors).toHaveLength(1)
+    expect(errors[0].field).toBe("crm_status")
+  })
+
+  it("allows empty created_at for invalid dates", () => {
+    const record = makeRecord({ created_at: "" })
+    const errors = validateExtractedRecord(record, 1)
+    expect(errors.filter((e) => e.field === "created_at")).toHaveLength(0)
+  })
 })

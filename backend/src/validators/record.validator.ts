@@ -3,12 +3,13 @@ import { SkippedRow } from "../interfaces/crm.types"
 const EMAIL_REGEX = /[^\s@]+@[^\s@]+\.[^\s@]+/
 const PHONE_REGEX = /[\d]{4,}/
 
-function hasValue(value: string | undefined | null): boolean {
-  return typeof value === "string" && value.trim().length > 0
-}
+const EXCLUDED_EMAIL_FIELDS = new Set(["lead_owner"])
 
 export function hasEmail(record: Record<string, string>): boolean {
-  return Object.values(record).some((v) => EMAIL_REGEX.test(v.trim()))
+  return Object.entries(record).some(
+    ([key, v]) =>
+      !EXCLUDED_EMAIL_FIELDS.has(key) && EMAIL_REGEX.test(v.trim()),
+  )
 }
 
 export function hasMobile(record: Record<string, string>): boolean {
@@ -24,7 +25,7 @@ export function validateRow(
       valid: false,
       skipped: {
         row: rowIndex,
-        reason: "No email or mobile number found",
+        reason: "Record contains neither an email nor a mobile number.",
         data: record,
       },
     }
