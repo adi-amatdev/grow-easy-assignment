@@ -118,12 +118,12 @@ pnpm test
 pnpm run test:watch
 ```
 
-**80 tests** across 5 test files:
+**91 tests** across 5 test files:
 
 | File | Tests | Covers |
 |------|-------|--------|
 | `csv.parser.test.ts` | 18 | RFC 4180 parsing, quoted fields, escaped quotes, CRLF/LF, Unicode, long fields, edge cases |
-| `record.validator.test.ts` | 25 | Email detection (including lead_owner exclusion), mobile detection, skip logic, Unicode emails |
+| `record.validator.test.ts` | 35 | Email detection (lead_owner exclusion), mobile detection, multiple phone/email columns, skip logic, Unicode |
 | `output.validator.test.ts` | 17 | CRM status enums, data source enums, date validation, email format, Unicode preservation |
-| `loader.test.ts` | 15 | Prompt loading, field mapping, enum values, Unicode/truncation/invalid-data instructions |
+| `loader.test.ts` | 16 | Prompt loading, field mapping, enum values, Unicode/truncation/invalid-data/multi-phone instructions |
 | `retry.test.ts` | 5 | Exponential backoff, retry success, max retries |
