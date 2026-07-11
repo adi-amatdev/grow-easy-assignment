@@ -15,6 +15,7 @@ app.use("/*", cors({
   allowHeaders: ["Content-Type"],
 }))
 
+app.get("/", (c) => c.json({ message: "Hello World" }))
 app.get("/health", (c) => c.json({ status: "ok", timestamp: new Date().toISOString() }))
 
 app.route("/api/csv", csvRoutes)
