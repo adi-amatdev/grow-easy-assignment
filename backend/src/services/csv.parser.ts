@@ -10,7 +10,7 @@ export function parseCsv(csvText: string): ParseResult {
     throw new CsvParseError("CSV content is empty")
   }
 
-  const lines = splitLines(csvText)
+  const lines = splitLines(csvText).filter((line) => line.trim().length > 0)
   if (lines.length < 2) {
     throw new CsvParseError("CSV must have at least a header row and one data row")
   }
@@ -45,20 +45,15 @@ function splitLines(text: string): string[] {
 
   for (let i = 0; i < text.length; i++) {
     const char = text[i]
-    const nextChar = text[i + 1]
 
     if (char === '"') {
-      if (inQuotes && nextChar === '"') {
-        current += '"'
-        i++
-      } else {
-        inQuotes = !inQuotes
-      }
+      inQuotes = !inQuotes
+      current += char
     } else if (char === "\n" && !inQuotes) {
       lines.push(current)
       current = ""
     } else if (char === "\r" && !inQuotes) {
-      if (nextChar === "\n") i++
+      if (text[i + 1] === "\n") i++
       lines.push(current)
       current = ""
     } else {

@@ -46,4 +46,14 @@ export interface ApiResponse {
   error?: string
 }
 
+export type ProcessingMode = "fast" | "batch"
+
+export interface BatchProgress {
+  status: string
+  completedRequests: number
+  totalRequests: number
+  phase: "uploading" | "processing" | "downloading" | "done"
+  mode: ProcessingMode
+}
+
 export type Step = "upload" | "preview" | "processing" | "results"

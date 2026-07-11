@@ -1,6 +1,6 @@
 import { SkippedRow } from "../interfaces/crm.types"
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const EMAIL_REGEX = /[^\s@]+@[^\s@]+\.[^\s@]+/
 const PHONE_REGEX = /[\d]{4,}/
 
 function hasValue(value: string | undefined | null): boolean {

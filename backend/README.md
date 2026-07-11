@@ -1,197 +1,102 @@
 # GrowEasy CSV Processing Backend
 
-AI-powered CSV-to-CRM field extraction service built with [Hono](https://hono.dev/) on [Cloudflare Workers](https://workers.cloudflare.com/) using [Workers AI](https://developers.cloudflare.com/workers-ai/).
+AI-powered CSV-to-CRM field extraction service built with [Hono](https://hono.dev/) on [Cloudflare Workers](https://workers.cloudflare.com/) using the [OpenAI Batch API](https://platform.openai.com/docs/guides/batch) with `/v1/responses`.
 
 ## Stack
 
 - **Runtime:** Cloudflare Workers
 - **Framework:** Hono v4
-- **AI:** Workers AI (`@cf/meta/llama-3.2-3b-instruct`)
+- **AI:** OpenAI Batch API — GPT-4o-mini via `/v1/responses`
 - **Language:** TypeScript (strict)
+
+## How It Works
+
+The backend uses OpenAI's **Batch API** for cost-efficient (50% cheaper) asynchronous processing:
+
+1. CSV rows are validated (email/mobile required)
+2. A `.jsonl` file is built with one `/v1/responses` request per valid row
+3. The file is uploaded to OpenAI Files API
+4. A batch job is created
+5. The batch is polled until complete
+6. Results are downloaded, parsed, validated, and returned
 
 ## Setup
 
 ```bash
-# Install dependencies
 pnpm install
 
-# Generate Cloudflare bindings types
-pnpm run cf-typegen
+# Set OpenAI API key for local dev
+echo "OPENAI_API_KEY=sk-your-key-here" > .dev.vars
 
 # Start dev server
 pnpm run dev
 
-# Deploy
+# Deploy (set production secret first)
+wrangler secret put OPENAI_API_KEY
 pnpm run deploy
 ```
-
-Requires a [Cloudflare account with Workers AI enabled](https://developers.cloudflare.com/workers-ai/get-started/).
 
 ## API
 
 ### POST `/api/csv/process`
 
-Accepts CSV content as JSON and returns extracted CRM records.
+Creates a batch job. Returns SSE stream with progress events.
 
 **Request:**
-
 ```json
-{
-  "csv": "name,email,phone\nJohn,john@test.com,1234567890",
-  "filename": "leads.csv"
-}
+{ "csv": "name,email\nJohn,john@test.com", "filename": "leads.csv" }
 ```
 
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `csv` | string | yes | Raw CSV content (max 10MB) |
-| `filename` | string | no | Original filename (for logging) |
+**SSE Response:**
+```
+event: progress
+data: {"status":"uploading","completedRequests":0,"totalRequests":50,"phase":"uploading"}
 
-**Response (200):**
+event: progress
+data: {"status":"in_progress","completedRequests":25,"totalRequests":50,"phase":"processing"}
 
+event: complete
+data: {"success":true,"data":{"processed":[...],"skipped":[...],"summary":{...}}}
+```
+
+### GET `/api/csv/batch/:batchId`
+
+Poll batch status. Returns progress and results when complete.
+
+**Response:**
 ```json
 {
   "success": true,
-  "data": {
-    "processed": [
-      {
-        "created_at": "2026-05-13 15:34:00",
-        "name": "Neha Joshi",
-        "email": "neha.joshi@example.com",
-        "country_code": "+91",
-        "mobile_without_country_code": "9876543219",
-        "company": "BlueSky Corp",
-        "city": "Pune",
-        "state": "Maharashtra",
-        "country": "India",
-        "lead_owner": "test@gmail.com",
-        "crm_status": "DID_NOT_CONNECT",
-        "crm_note": "Number busy, scheduled for automated retry",
-        "data_source": "",
-        "possession_time": "",
-        "description": ""
-      }
-    ],
-    "skipped": [
-      { "row": 5, "reason": "No email or mobile number found" }
-    ],
-    "summary": {
-      "total": 50,
-      "processed": 48,
-      "skipped": 2,
-      "errors": 0,
-      "processing_time_ms": 3200
-    }
-  }
+  "status": "in_progress",
+  "progress": { "completed": 25, "total": 50, "failed": 0 }
 }
 ```
 
-**Error Responses:**
-
-| Status | Meaning |
-|--------|---------|
-| 400 | Missing/invalid CSV, empty data, or validation error |
-| 413 | CSV exceeds 10MB limit |
-| 500 | Internal server error |
-
 ### GET `/health`
 
-Health check endpoint.
-
 ```json
-{ "status": "ok", "timestamp": "2026-07-07T..." }
+{ "status": "ok", "timestamp": "..." }
 ```
 
 ## Architecture
 
 ```
 src/
-├── index.ts                 # Entry point, Hono app, CORS, routes
+├── index.ts                 # Entry point, CORS, routes
 ├── routes/
-│   └── csv.route.ts         # POST /api/csv/process
+│   └── csv.route.ts         # POST /process, GET /batch/:id
 ├── controller/
-│   └── csv.controller.ts    # Request parsing, validation, response formatting
+│   └── csv.controller.ts    # SSE streaming + batch status polling
 ├── services/
-│   ├── csv.parser.ts        # CSV string -> structured rows (RFC 4180 compliant)
-│   ├── ai.extractor.ts      # Workers AI call with exponential backoff
-│   └── batch.processor.ts   # Batch splitting + concurrent processing
+│   ├── csv.parser.ts        # RFC 4180 CSV parser
+│   ├── ai.extractor.ts      # Batch API: create JSONL, upload, poll, download
+│   └── batch.processor.ts   # Orchestration: validate → batch → poll → results
 ├── validators/
-│   ├── record.validator.ts  # Row-level: email/mobile presence check
-│   └── output.validator.ts  # AI output: enum values, date format, email format
+│   ├── record.validator.ts  # Pre-AI: email/mobile presence
+│   └── output.validator.ts  # Post-AI: enums, dates, email format
 ├── interfaces/
-│   └── crm.types.ts         # TypeScript types, enums, interfaces
+│   └── crm.types.ts         # Types, enums, interfaces
 └── utils/
-    ├── retry.ts             # Exponential backoff helper
+    ├── retry.ts             # Exponential backoff
     └── errors.ts            # Typed error classes
-```
-
-## Batch Processing
-
-- Rows are validated (email/mobile required) and grouped into batches of 10
-- Up to 3 batches process concurrently via Workers AI
-- AI response is validated against allowed enums, date format, and email format
-- Invalid records are reported in `skipped` with reasons
-- AI calls use exponential backoff (1s → 2s → 4s, max 3 retries)
-
-## CRM Fields
-
-| Field | Description |
-|-------|-------------|
-| `created_at` | Lead creation date |
-| `name` | Lead name |
-| `email` | Primary email |
-| `country_code` | Country code |
-| `mobile_without_country_code` | Mobile number |
-| `company` | Company name |
-| `city` | City |
-| `state` | State |
-| `country` | Country |
-| `lead_owner` | Lead owner/assignee |
-| `crm_status` | Lead status (enum) |
-| `crm_note` | Notes, extra contacts |
-| `data_source` | Source (enum) |
-| `possession_time` | Property possession time |
-| `description` | Additional description |
-
-### Allowed CRM Status Values
-
-- `GOOD_LEAD_FOLLOW_UP`
-- `DID_NOT_CONNECT`
-- `BAD_LEAD`
-- `SALE_DONE`
-
-### Allowed Data Source Values
-
-- `leads_on_demand`
-- `meridian_tower`
-- `eden_park`
-- `varah_swamy`
-- `sarjapur_plots`
-
-## Prompt Versioning
-
-Prompts are stored in `prompts/` as versioned directories:
-
-```
-prompts/
-├── v1/
-│   ├── extraction.md    # Main extraction prompt
-│   └── rules.md         # CRM rules and constraints
-└── loader.ts            # Prompt loader with version selection
-```
-
-To add a new prompt version:
-
-1. Create `prompts/v2/extraction.md` and `prompts/v2/rules.md`
-2. Add the version to `prompts/loader.ts`
-3. Pass the version string to the extractor
-
-Frontend can specify a prompt version via request parameter (not yet implemented).
-
-## Development
-
-```bash
-pnpm run dev        # Start wrangler dev server
-pnpm run deploy     # Deploy to Cloudflare Workers
-pnpm run cf-typegen # Regenerate Cloudflare types
 ```

@@ -1,2 +1,22 @@
-format.md
+# format.md
 todos.txt
+
+# Dependencies
+node_modules/
+
+# Environment / Secrets
+.dev.vars
+.env.local
+.env
+
+# Build output
+.next/
+.wrangler/
+dist/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store

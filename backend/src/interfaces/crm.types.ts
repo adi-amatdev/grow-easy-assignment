@@ -62,13 +62,27 @@ export interface AiExtractionResponse {
   errors?: { row: number; reason: string }[]
 }
 
+export type ProcessingMode = "fast" | "batch"
+
 export interface CsvProcessRequest {
   csv: string
   filename?: string
+  mode?: ProcessingMode
+}
+
+export interface BatchJob {
+  batchId: string
+  status: string
+  createdAt: number
+  totalRequests: number
+  completedRequests: number
+  failedRequests: number
+  outputFileId: string | null
+  errorFileId: string | null
+  result?: ProcessResult
 }
 
 export interface Env {
-  AI: {
-    run: (model: string, options: { prompt: string; max_tokens?: number; result?: any }) => Promise<{ response?: string }>
-  }
+  OPENAI_API_KEY: string
+  CORS_ORIGIN?: string
 }

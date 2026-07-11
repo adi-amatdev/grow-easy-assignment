@@ -35,7 +35,14 @@ CRITICAL: Output ONLY raw JSON. Start with {, end with }. No markdown, no code f
 
 Rules:
 - If the input column header matches a CRM field name exactly, copy the value directly without any transformation.
-- Column names may vary (e.g., "Full Name", "Name", "Customer Name" → name)
+- Column names may vary. Map them by semantic meaning:
+  "Full Name", "Customer Name", "Contact Name", "Lead Name" → name
+  "Contact_Phone", "Mobile No.", "Phone Number", "Tel", "Cell" → mobile_without_country_code
+  "Prospect_Email", "Contact Email", "E-mail Address" → email
+  "Company Name", "Organization", "Business Name" → company
+  "Lead Source", "Channel", "Campaign", "Origin" → data_source
+  "Notes", "Remarks", "Comments", "Follow-up" → crm_note
+  "Status", "Lead Stage", "Pipeline Stage" → crm_status
 - Phone fields may contain country codes; split them into country_code and mobile_without_country_code
 - Multiple emails or phones: use the first for the primary field, append extras into crm_note
 - Only extract values present in the input data. Never invent or guess values.

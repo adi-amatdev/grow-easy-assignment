@@ -4,7 +4,16 @@ import { csvRoutes } from "./routes/csv.route"
 
 const app = new Hono()
 
-app.use("/*", cors())
+app.use("/*", cors({
+  origin: (origin) => {
+    const allowed = process.env.CORS_ORIGIN
+    if (!allowed || allowed === "*") return "*"
+    if (origin === allowed) return origin
+    return ""
+  },
+  allowMethods: ["GET", "POST", "OPTIONS"],
+  allowHeaders: ["Content-Type"],
+}))
 
 app.get("/health", (c) => c.json({ status: "ok", timestamp: new Date().toISOString() }))
 
